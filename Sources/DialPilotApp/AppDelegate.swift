@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var vendorPresence = DialVendorPresence()
     private var vendorQuitInFlight = false
     private var needsHardwareSync = false
+    /// Set on device connect when a sleep-time value is persisted; the next
+    /// sleep-time GET decides whether to re-flash it. Never gates the listener.
+    private var sleepTimeReapplyPending = false
     private var configurationReady = false
     private var offlineStateUnconfirmed = false
     private var notice: String?
@@ -405,6 +408,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settings.onSleepTimeChanged = { [weak self] seconds in
             guard let self else { return }
+            // A manual change supersedes any pending startup reapply.
+            self.sleepTimeReapplyPending = false
             guard self.deviceConnected, self.deviceResponsive, !self.powerSaving,
                   !self.hardwareSyncInProgress,
                   let listener = self.hardwareListener else {
@@ -416,7 +421,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let error {
                     self.notice = error.localizedDescription
                 } else {
-                    self.notice = L10n.text(.noticeSleepTimeSaved)
+                    // Persist only a confirmed write; re-applied on connect.
+                    let previous = self.configuration
+                    self.configuration.sleepTimeSeconds = seconds
+                    if self.persistConfiguration() {
+                        self.notice = L10n.text(.noticeSleepTimeSaved)
+                    } else {
+                        self.configuration = previous
+                    }
                 }
                 self.refreshUI()
             }
@@ -488,6 +500,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Restore the persisted auto power-off delay when the device value
+    /// drifts (e.g. changed in Studio while DialPilot was down). Runs off
+    /// the power GET path — never blocks the listener or gestures. A failed
+    /// write surfaces a notice and retries on the next device connect.
+    private func reapplySleepTimeIfNeeded(deviceRead: UInt32) {
+        switch DialSleepTimeReapply.decide(
+            configured: configuration.sleepTimeSeconds,
+            deviceRead: deviceRead
+        ) {
+        case .none:
+            sleepTimeReapplyPending = false
+        case .wait:
+            break
+        case let .write(seconds):
+            guard deviceConnected, deviceResponsive, !powerSaving,
+                  !hardwareSyncInProgress, let listener = hardwareListener else {
+                return // keep pending; the next power GET retries
+            }
+            sleepTimeReapplyPending = false
+            listener.setSleepTime(seconds: seconds) { [weak self] error in
+                guard let self else { return }
+                if let error {
+                    self.notice = error.localizedDescription
+                } else {
+                    self.notice = L10n.text(.noticeSleepTimeSaved)
+                }
+                self.refreshUI()
+            }
+        }
+    }
+
     private func changeLightMode(_ mode: DialLightMode) {
         guard mode != configuration.lightMode else { return }
         let previous = configuration
@@ -525,6 +568,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             at: HIDMonotonicClock.now
                         )
                     )
+                }
+                if case let .sleepTime(seconds) = response, self.sleepTimeReapplyPending {
+                    self.reapplySleepTimeIfNeeded(deviceRead: seconds)
                 }
                 self.refreshUI()
             },
@@ -567,6 +613,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if self.needsHardwareSync {
                         self.scheduleAutoSync(delay: 0.5)
                     }
+                    // Restore the persisted auto power-off delay once the
+                    // first sleep-time GET arrives (non-blocking).
+                    self.sleepTimeReapplyPending = self.configuration.sleepTimeSeconds != nil
                 }
                 if connected,
                    self.notice == L10n.text(.noticeDeviceRemoved)
