@@ -140,6 +140,20 @@ public enum DialPowerResponseParser {
         }
     }
 
+    /// Sleep-time SET ack: `81 01 42 14 <echo u32le>`. SET responses use
+    /// status 0x14 (GET uses 0x11); returns the echoed seconds only for a
+    /// well-formed ack. Live-verified 2026-12-05.
+    public static func parseSleepSetAck(plaintext: [UInt8]) -> UInt32? {
+        guard plaintext.count >= 8,
+              plaintext[0] == 0x81,
+              plaintext[1] == 0x01,
+              plaintext[2] == 0x42,
+              plaintext[3] == 0x14 else {
+            return nil
+        }
+        return readLittleEndianUInt32(plaintext, offset: 4)
+    }
+
     private static func readLittleEndianUInt16(_ bytes: [UInt8], offset: Int) -> UInt16 {
         UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
     }
@@ -149,5 +163,37 @@ public enum DialPowerResponseParser {
             | (UInt32(bytes[offset + 1]) << 8)
             | (UInt32(bytes[offset + 2]) << 16)
             | (UInt32(bytes[offset + 3]) << 24)
+    }
+}
+
+/// Panel presets for the AU05 auto-power-off delay. The device flash is the
+/// source of truth; these are just the offered choices (a non-preset device
+/// value is shown as-is by the UI).
+public enum DialSleepTimePreset: CaseIterable, Equatable, Sendable {
+    case min30, hour1, hour2, hour3, hour4
+
+    public var seconds: UInt32 {
+        switch self {
+        case .min30: 1800
+        case .hour1: 3600
+        case .hour2: 7200
+        case .hour3: 10800
+        case .hour4: 14400
+        }
+    }
+
+    public var displayName: String {
+        let zh = L10n.language == .chinese
+        switch self {
+        case .min30: return zh ? "30 分钟" : "30 minutes"
+        case .hour1: return zh ? "1 小时" : "1 hour"
+        case .hour2: return zh ? "2 小时" : "2 hours"
+        case .hour3: return zh ? "3 小时" : "3 hours"
+        case .hour4: return zh ? "4 小时" : "4 hours"
+        }
+    }
+
+    public static func preset(matching seconds: UInt32) -> DialSleepTimePreset? {
+        allCases.first { $0.seconds == seconds }
     }
 }

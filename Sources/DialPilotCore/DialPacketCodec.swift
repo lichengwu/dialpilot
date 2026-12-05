@@ -92,6 +92,26 @@ public enum DialPacketCodec {
         try outputReport(encrypting: powerQueryPlaintext(query))
     }
 
+    /// Sleep / auto-power-off delay SET (command 0x42), live-verified
+    /// 2026-12-05: `01 01 42 04 <seconds u32le>`. The device answers with
+    /// `81 01 42 14 <echo>`; see DialPowerResponseParser.parseSleepSetAck.
+    public static func sleepTimeSetPlaintext(seconds: UInt32) -> [UInt8] {
+        var plaintext = [UInt8](repeating: 0, count: packetLength)
+        plaintext[0] = 0x01
+        plaintext[1] = 0x01
+        plaintext[2] = 0x42
+        plaintext[3] = 0x04
+        plaintext[4] = UInt8(seconds & 0xFF)
+        plaintext[5] = UInt8((seconds >> 8) & 0xFF)
+        plaintext[6] = UInt8((seconds >> 16) & 0xFF)
+        plaintext[7] = UInt8((seconds >> 24) & 0xFF)
+        return plaintext
+    }
+
+    public static func sleepTimeSetReport(seconds: UInt32) throws -> [UInt8] {
+        try outputReport(encrypting: sleepTimeSetPlaintext(seconds: seconds))
+    }
+
     /// Input callbacks differ on whether report ID 0x55 is included. Only
     /// complete TEA blocks are needed to decode the event header.
     public static func decryptInputReport(_ report: [UInt8]) throws -> [UInt8] {
