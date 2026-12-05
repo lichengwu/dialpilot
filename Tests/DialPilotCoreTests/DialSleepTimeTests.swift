@@ -82,4 +82,17 @@ final class DialSleepTimeTests: XCTestCase {
         XCTAssertEqual(DialSleepTimePreset.min30.displayName, "30 minutes")
         XCTAssertEqual(DialSleepTimePreset.hour3.displayName, "3 hours")
     }
+
+    func testDisplayNameForNonPresetValues() {
+        // A device value outside the presets (e.g. set via Studio) must
+        // still render readably in the popup.
+        L10n.language = .chinese
+        XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 10800), "3 小时")
+        XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 5400), "90 分钟")
+        XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 7200), "2 小时")
+        L10n.language = .english
+        XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 5400), "90 minutes")
+        XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 3600), "1 hour")
+        XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 60), "1 minute")
+    }
 }

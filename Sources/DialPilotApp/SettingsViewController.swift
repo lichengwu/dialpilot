@@ -22,6 +22,7 @@ final class SettingsViewController: NSViewController {
     var onShowAgentHooks: (() -> Void)?
     var onPreviewLedState: ((DialAgentState?) -> Void)?
     var onLightModeChanged: ((DialLightMode) -> Void)?
+    var onSleepTimeChanged: ((UInt32) -> Void)?
     var onGrantAccessibility: (() -> Void)?
     var onGrantInputMonitoring: (() -> Void)?
     var onQuitVendor: (() -> Void)?
@@ -57,6 +58,8 @@ final class SettingsViewController: NSViewController {
     private let sessionSourceLabel = NSTextField(labelWithString: "")
     private var activeSessions: [DialLedSessionAggregator.SessionInfo] = []
     private let ledPreviewPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let sleepTimePopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private var isReloadingSleepPopup = false
     private let lightModeSelector = NSSegmentedControl(
         labels: DialLightMode.allCases.map(\.displayName),
         trackingMode: .selectOne, target: nil, action: nil
@@ -205,7 +208,17 @@ final class SettingsViewController: NSViewController {
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 14
-        return makeCard([row])
+
+        let sleepLabel = NSTextField(labelWithString: L10n.text(.sleepTimeTitle))
+        sleepLabel.font = PanelTheme.bodyFont
+        sleepTimePopup.target = self
+        sleepTimePopup.action = #selector(sleepTimeChanged(_:))
+        sleepTimePopup.controlSize = .small
+        let sleepRow = NSStackView(views: [sleepLabel, sleepTimePopup, NSView()])
+        sleepRow.orientation = .horizontal
+        sleepRow.alignment = .centerY
+        sleepRow.spacing = 10
+        return makeCard([row, sleepRow])
     }
 
     // MARK: - Keys card
@@ -563,6 +576,42 @@ final class SettingsViewController: NSViewController {
         connectionLabel.stringValue = detail
         connectionLabel.toolTip = detail
         connectionDot.toolTip = detail
+        reloadSleepTimePopup()
+    }
+
+    /// Auto power-off popup: presets plus the device-read value when it is
+    /// outside the presets. The device flash is the source of truth — the
+    /// selection always follows the latest GET, so a failed write reverts
+    /// on the next refresh.
+    private func reloadSleepTimePopup() {
+        isReloadingSleepPopup = true
+        defer { isReloadingSleepPopup = false }
+        sleepTimePopup.removeAllItems()
+        for preset in DialSleepTimePreset.allCases {
+            sleepTimePopup.addItem(withTitle: preset.displayName)
+            sleepTimePopup.lastItem?.representedObject = NSNumber(value: preset.seconds)
+        }
+        let current = powerStatus.sleepTimeSeconds
+        if let current, DialSleepTimePreset.preset(matching: current) == nil {
+            sleepTimePopup.addItem(withTitle: DialSleepTimePreset.displayName(forSeconds: current))
+            sleepTimePopup.lastItem?.representedObject = NSNumber(value: current)
+        }
+        if let current,
+           let index = sleepTimePopup.itemArray.firstIndex(where: {
+               ($0.representedObject as? NSNumber)?.uint32Value == current
+           }) {
+            sleepTimePopup.selectItem(at: index)
+        }
+        let available = deviceConnected && deviceResponsive && listenerActive
+            && !powerSaving && !hardwareSyncInProgress && current != nil
+        sleepTimePopup.isEnabled = available
+        sleepTimePopup.toolTip = available ? nil : L10n.text(.sleepTimeUnavailableHint)
+    }
+
+    @objc private func sleepTimeChanged(_ sender: NSPopUpButton) {
+        guard !isReloadingSleepPopup,
+              let number = sender.selectedItem?.representedObject as? NSNumber else { return }
+        onSleepTimeChanged?(number.uint32Value)
     }
 
     /// Notice line shows only real events; idle state is conveyed by dots.

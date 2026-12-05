@@ -196,4 +196,17 @@ public enum DialSleepTimePreset: CaseIterable, Equatable, Sendable {
     public static func preset(matching seconds: UInt32) -> DialSleepTimePreset? {
         allCases.first { $0.seconds == seconds }
     }
+
+    /// Readable name for any device value, preset or not (a value set via
+    /// Ulanzi Studio outside the presets must still render in the popup).
+    public static func displayName(forSeconds seconds: UInt32) -> String {
+        if let preset = preset(matching: seconds) { return preset.displayName }
+        let zh = L10n.language == .chinese
+        if seconds > 0, seconds % 3600 == 0 {
+            let hours = seconds / 3600
+            return zh ? "\(hours) 小时" : "\(hours) hour\(hours == 1 ? "" : "s")"
+        }
+        let minutes = max(1, seconds / 60)
+        return zh ? "\(minutes) 分钟" : "\(minutes) minute\(minutes == 1 ? "" : "s")"
+    }
 }

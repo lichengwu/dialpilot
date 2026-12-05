@@ -403,6 +403,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onLightModeChanged = { [weak self] mode in
             self?.changeLightMode(mode)
         }
+        settings.onSleepTimeChanged = { [weak self] seconds in
+            guard let self else { return }
+            guard self.deviceConnected, self.deviceResponsive, !self.powerSaving,
+                  !self.hardwareSyncInProgress,
+                  let listener = self.hardwareListener else {
+                self.refreshUI()
+                return
+            }
+            listener.setSleepTime(seconds: seconds) { [weak self] error in
+                guard let self else { return }
+                if let error {
+                    self.notice = error.localizedDescription
+                } else {
+                    self.notice = L10n.text(.noticeSleepTimeSaved)
+                }
+                self.refreshUI()
+            }
+        }
         settings.onGrantAccessibility = {
             PermissionGuide.requestAccessibility()
         }

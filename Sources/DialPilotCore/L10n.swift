@@ -49,6 +49,7 @@ public enum L10n {
         case profileAI, profileSystem
         // Status
         case connectedGestures, waitingDevice, powerSaving, deviceNotResponding
+        case sleepTimeTitle, sleepTimeUnavailableHint, noticeSleepTimeSaved
         case needAccessibility, needInputMonitoring
         case offlineProfileNotSet
         // Permission banner
@@ -145,6 +146,13 @@ public enum L10n {
             case .profileSection: return Pair("Key Profile", "按键组")
             case .lightSection: return Pair("Lights", "灯效")
             case .deviceSection: return Pair("Device", "设备")
+            case .sleepTimeTitle: return Pair("Auto power-off", "自动关机")
+            case .sleepTimeUnavailableHint: return Pair(
+                "Connect and wake the device to change this.",
+                "设备连接并唤醒后可修改。")
+            case .noticeSleepTimeSaved: return Pair(
+                "Auto power-off delay saved to the device.",
+                "自动关机时间已写入设备。")
             case .profileAI: return Pair("AI", "AI")
             case .profileSystem: return Pair("System", "系统")
             case .connectedGestures: return Pair("Connected · gestures active", "已连接 · 手势可用")
