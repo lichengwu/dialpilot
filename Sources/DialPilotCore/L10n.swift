@@ -134,6 +134,7 @@ public enum L10n {
         case batterySuffix
         case errListenerOpen, errHeartbeat, errListenerOffline, errOnlineLost
         case errPowerTransition, errLedBusy, errLedTimeout, errLedWrite
+        case errSleepSetBusy, errSleepSetTimeout, errSleepSetMismatch, errSleepSetWrite
         case recorderTitle, recorderBody, recorderCancel, recorderSave
         case doNothing
         case recorderWaiting, recorderPress
@@ -488,6 +489,16 @@ public enum L10n {
                 "AU05 light command timed out; the device may be asleep — press any key to wake, then retry.",
                 "AU05 灯效命令超时；设备可能已休眠，按任意键唤醒后重试。")
             case .errLedWrite: return Pair("AU05 light write failed (", "AU05 灯效写入失败（")
+            case .errSleepSetBusy: return Pair(
+                "Another auto power-off setting write is in progress; try again shortly.",
+                "另一个自动关机设置写入正在进行中；请稍后再试。")
+            case .errSleepSetTimeout: return Pair(
+                "Auto power-off setting timed out; the device may be asleep — press any key to wake, then retry.",
+                "自动关机设置超时；设备可能已休眠，按任意键唤醒后重试。")
+            case .errSleepSetMismatch: return Pair(
+                "The device read back a different value; the auto power-off setting was not applied.",
+                "设备读回值不一致，自动关机设置未生效。")
+            case .errSleepSetWrite: return Pair("Auto power-off write failed (", "自动关机设置写入失败（")
             case .recorderTitle: return Pair("Record hardware shortcut", "录制硬件快捷键")
             case .recorderBody: return Pair(
                 "Press a key or chord directly. Left/right Option, Control, Shift, Command are distinguished.",

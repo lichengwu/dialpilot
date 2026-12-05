@@ -13,6 +13,10 @@ enum IOKitHardwareListenerError: LocalizedError {
     case ledBusy
     case ledTimeout
     case ledWriteFailed(code: IOReturn)
+    case sleepSetBusy
+    case sleepSetTimeout
+    case sleepSetMismatch
+    case sleepSetWriteFailed(code: IOReturn)
 
     var errorDescription: String? {
         let zh = L10n.language == .chinese
@@ -34,6 +38,14 @@ enum IOKitHardwareListenerError: LocalizedError {
             return L10n.text(.errLedTimeout)
         case let .ledWriteFailed(code):
             return L10n.text(.errLedWrite) + Self.hex(code) + close
+        case .sleepSetBusy:
+            return L10n.text(.errSleepSetBusy)
+        case .sleepSetTimeout:
+            return L10n.text(.errSleepSetTimeout)
+        case .sleepSetMismatch:
+            return L10n.text(.errSleepSetMismatch)
+        case let .sleepSetWriteFailed(code):
+            return L10n.text(.errSleepSetWrite) + Self.hex(code) + close
         }
     }
 
@@ -77,6 +89,10 @@ final class IOKitHardwareListener {
     private var ledWriteCompletion: ((Error?) -> Void)?
     private var ledReadCompletion: ((DialLedState?, Error?) -> Void)?
     private var ledTimeoutWorkItem: DispatchWorkItem?
+    private var sleepSetCompletion: ((Error?) -> Void)?
+    private var sleepSetExpected: UInt32?
+    private var sleepSetAwaitingReadback = false
+    private var sleepSetTimeoutWorkItem: DispatchWorkItem?
     private var onlineGeneration: UInt64 = 0
     private var pressedControls: Set<InputControl> = []
     private var connected = false
@@ -227,6 +243,9 @@ final class IOKitHardwareListener {
     @discardableResult
     func stop() -> Error? {
         isRunning = false
+        if sleepSetCompletion != nil {
+            finishSleepSet(error: IOKitHardwareListenerError.onlinePrerequisiteLost)
+        }
         let offlineError = leaveOnlineMode()
         guard let manager else {
             detachInputDevice()
@@ -280,8 +299,28 @@ final class IOKitHardwareListener {
             report: bytes
         ) {
             noteReplyReceived()
+            if sleepSetAwaitingReadback, case let .sleepTime(seconds) = powerResponse {
+                deliverOnMain { [weak self] in
+                    guard let self, self.sleepSetAwaitingReadback else { return }
+                    self.finishSleepSet(
+                        error: seconds == self.sleepSetExpected
+                            ? nil
+                            : IOKitHardwareListenerError.sleepSetMismatch
+                    )
+                }
+            }
             deliverOnMain { [powerResponseHandler] in
                 powerResponseHandler(powerResponse)
+            }
+            return
+        }
+        // Sleep-time SET ack (81 01 42 14 <echo>) only matters while a write
+        // is in flight; decrypt lazily to keep the key path cheap.
+        if sleepSetCompletion != nil, !sleepSetAwaitingReadback,
+           let plaintext = try? DialPacketCodec.decryptInputReport(bytes),
+           let echo = DialPowerResponseParser.parseSleepSetAck(plaintext: plaintext) {
+            deliverOnMain { [weak self] in
+                self?.handleSleepSetAck(echo: echo)
             }
             return
         }
@@ -658,6 +697,88 @@ final class IOKitHardwareListener {
         let completion = ledWriteCompletion
         ledWriteCompletion = nil
         completion?(error)
+    }
+
+    // MARK: - Auto power-off delay (0x01/0x42 SET)
+
+    /// Writes the sleep/power-off delay and verifies it: SET ack (status
+    /// 0x14 + echoed value) followed by a GET readback. Only possible in a
+    /// host-online session with the device awake — the firmware does not
+    /// answer power commands in native mode or standby (live-verified
+    /// 2026-12-05).
+    func setSleepTime(seconds: UInt32, completion: @escaping (Error?) -> Void) {
+        guard let device = inputDevice, connected, !parkedForPowerSaving else {
+            deliverOnMain { completion(IOKitHardwareListenerError.onlinePrerequisiteLost) }
+            return
+        }
+        guard sleepSetCompletion == nil else {
+            deliverOnMain { completion(IOKitHardwareListenerError.sleepSetBusy) }
+            return
+        }
+        guard let report = try? DialPacketCodec.sleepTimeSetReport(seconds: seconds) else {
+            deliverOnMain { completion(IOKitHardwareListenerError.sleepSetWriteFailed(code: kIOReturnError)) }
+            return
+        }
+        sleepSetCompletion = completion
+        sleepSetExpected = seconds
+        sleepSetAwaitingReadback = false
+        armSleepSetTimeout()
+        HIDOutputSerialQueue.queue.async { [weak self, logger] in
+            let result = Self.write(report: report, to: device)
+            guard result == kIOReturnSuccess else {
+                logger.error("AU05 sleep-time SET write failed: \(String(format: "0x%08X", UInt32(bitPattern: result)), privacy: .public)")
+                self?.deliverOnMain {
+                    self?.finishSleepSet(error: IOKitHardwareListenerError.sleepSetWriteFailed(code: result))
+                }
+                return
+            }
+        }
+    }
+
+    private func armSleepSetTimeout() {
+        sleepSetTimeoutWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, self.sleepSetCompletion != nil else { return }
+            self.finishSleepSet(error: IOKitHardwareListenerError.sleepSetTimeout)
+        }
+        sleepSetTimeoutWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: workItem)
+    }
+
+    private func finishSleepSet(error: Error?) {
+        sleepSetTimeoutWorkItem?.cancel()
+        sleepSetTimeoutWorkItem = nil
+        sleepSetExpected = nil
+        sleepSetAwaitingReadback = false
+        let completion = sleepSetCompletion
+        sleepSetCompletion = nil
+        completion?(error)
+    }
+
+    /// Called from receive() when a decrypted frame is a sleep-time SET ack.
+    private func handleSleepSetAck(echo: UInt32) {
+        guard sleepSetCompletion != nil, !sleepSetAwaitingReadback else { return }
+        guard echo == sleepSetExpected else {
+            finishSleepSet(error: IOKitHardwareListenerError.sleepSetMismatch)
+            return
+        }
+        sleepSetAwaitingReadback = true
+        armSleepSetTimeout()
+        guard let device = inputDevice,
+              let query = try? DialPacketCodec.powerQueryReport(.sleepTime) else {
+            finishSleepSet(error: IOKitHardwareListenerError.onlinePrerequisiteLost)
+            return
+        }
+        HIDOutputSerialQueue.queue.async { [weak self, logger] in
+            let result = Self.write(report: query, to: device)
+            guard result == kIOReturnSuccess else {
+                logger.error("AU05 sleep-time readback query failed: \(String(format: "0x%08X", UInt32(bitPattern: result)), privacy: .public)")
+                self?.deliverOnMain {
+                    self?.finishSleepSet(error: IOKitHardwareListenerError.sleepSetWriteFailed(code: result))
+                }
+                return
+            }
+        }
     }
 
     /// Called from receive() when a decrypted frame matches the lighting group.
