@@ -95,4 +95,42 @@ final class DialSleepTimeTests: XCTestCase {
         XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 3600), "1 hour")
         XCTAssertEqual(DialSleepTimePreset.displayName(forSeconds: 60), "1 minute")
     }
+
+    // MARK: Persistence + startup reapply (owner request 2026-12-05)
+
+    func testSleepTimeSecondsRoundTripsThroughConfig() throws {
+        var config = AppConfiguration.default
+        config.sleepTimeSeconds = 1800
+        let data = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: data)
+        XCTAssertEqual(decoded.sleepTimeSeconds, 1800)
+    }
+
+    func testOldConfigWithoutSleepTimeDecodesNil() throws {
+        let json = """
+        {
+          "activeProfile": "a",
+          "profileA": {}, "profileB": {},
+          "needsHardwareSync": false, "offlineProfile": "a"
+        }
+        """
+        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: Data(json.utf8))
+        XCTAssertNil(decoded.sleepTimeSeconds)
+        // nil must not write the key back (keeps old files clean).
+        let encoded = try JSONEncoder().encode(decoded)
+        let obj = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
+        XCTAssertNil(obj?["sleepTimeSeconds"])
+    }
+
+    func testReapplyDecision() {
+        // Never configured: nothing to restore.
+        XCTAssertEqual(DialSleepTimeReapply.decide(configured: nil, deviceRead: 10800), .none)
+        XCTAssertEqual(DialSleepTimeReapply.decide(configured: nil, deviceRead: nil), .none)
+        // Configured but device value not read yet: wait for the GET.
+        XCTAssertEqual(DialSleepTimeReapply.decide(configured: 1800, deviceRead: nil), .wait)
+        // Already matches: no flash write.
+        XCTAssertEqual(DialSleepTimeReapply.decide(configured: 1800, deviceRead: 1800), .none)
+        // Drifted (e.g. changed in Studio): config wins, re-flash it.
+        XCTAssertEqual(DialSleepTimeReapply.decide(configured: 1800, deviceRead: 10800), .write(1800))
+    }
 }

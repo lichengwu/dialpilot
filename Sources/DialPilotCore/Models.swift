@@ -334,6 +334,10 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
     /// Light behavior: allOn/off mirror native global modes; smart follows
     /// agent events. Defaults to smart; old configs decode as smart.
     public var lightMode: DialLightMode
+    /// Persisted auto power-off delay (owner request 2026-12-05). Saved on a
+    /// successful panel write; re-applied to the device on connect when the
+    /// device-read value drifts. nil = never configured, nothing to restore.
+    public var sleepTimeSeconds: UInt32?
 
     public init(
         activeProfile: ProfileID = .a,
@@ -342,7 +346,8 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
         profileB: ProfileConfiguration = .init(),
         needsHardwareSync: Bool = true,
         appProfileMapping: [String: ProfileID] = [:],
-        lightMode: DialLightMode = .smart
+        lightMode: DialLightMode = .smart,
+        sleepTimeSeconds: UInt32? = nil
     ) {
         self.activeProfile = activeProfile
         self.offlineProfile = offlineProfile
@@ -351,6 +356,7 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
         self.needsHardwareSync = needsHardwareSync
         self.appProfileMapping = appProfileMapping
         self.lightMode = lightMode
+        self.sleepTimeSeconds = sleepTimeSeconds
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -361,6 +367,7 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
         case needsHardwareSync
         case appProfileMapping
         case lightMode
+        case sleepTimeSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -388,6 +395,11 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
             DialLightMode.self,
             forKey: .lightMode
         ) ?? .smart
+        // Configs written before sleep-time persistence have nothing to restore.
+        sleepTimeSeconds = try container.decodeIfPresent(
+            UInt32.self,
+            forKey: .sleepTimeSeconds
+        )
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -399,6 +411,7 @@ public struct AppConfiguration: Codable, Equatable, Sendable {
         try container.encode(needsHardwareSync, forKey: .needsHardwareSync)
         try container.encode(appProfileMapping, forKey: .appProfileMapping)
         try container.encode(lightMode, forKey: .lightMode)
+        try container.encodeIfPresent(sleepTimeSeconds, forKey: .sleepTimeSeconds)
     }
 
     public subscript(profile: ProfileID) -> ProfileConfiguration {

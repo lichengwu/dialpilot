@@ -210,3 +210,24 @@ public enum DialSleepTimePreset: CaseIterable, Equatable, Sendable {
         return zh ? "\(minutes) 分钟" : "\(minutes) minute\(minutes == 1 ? "" : "s")"
     }
 }
+
+/// Startup/connect reapply decision for the persisted auto power-off delay.
+/// Config wins over drift (e.g. a value changed in Ulanzi Studio while
+/// DialPilot was down). Pure and non-blocking: the listener never waits on
+/// this — the write happens when a device GET reveals the drift.
+public enum DialSleepTimeReapply {
+    public enum Action: Equatable, Sendable {
+        /// Nothing configured, or the device already matches.
+        case none
+        /// Configured, but the device value has not been read yet.
+        case wait
+        /// Device drifted from the persisted value: re-flash it.
+        case write(UInt32)
+    }
+
+    public static func decide(configured: UInt32?, deviceRead: UInt32?) -> Action {
+        guard let configured else { return .none }
+        guard let deviceRead else { return .wait }
+        return deviceRead == configured ? .none : .write(configured)
+    }
+}
