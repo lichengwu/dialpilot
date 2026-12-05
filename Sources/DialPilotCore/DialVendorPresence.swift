@@ -31,4 +31,32 @@ public struct DialVendorPresence {
         if previous == running { return .unchanged }
         return running ? .appeared : .exited
     }
+
+    /// What to do when the vendor just exited.
+    public enum ExitRecovery: Equatable {
+        /// A device backup is pending: run the write path. It opens its own
+        /// HID session (no listener needed), clears the flag on success and
+        /// starts the listener itself.
+        case completeBackupThenResume
+        /// Nothing pending: take the device back directly.
+        case resumeListener
+        /// A write is already in flight (its completion resumes the
+        /// listener), or the listener is already up — do nothing.
+        case wait
+    }
+
+    /// Pure exit-recovery decision. 2026-12-05 deadlock: with a pending
+    /// backup, the listener resume, the auto-sync trigger and connection
+    /// recovery all guarded on each other's preconditions and the device
+    /// stayed "not connected" forever. A pending backup must route to the
+    /// write path, which is the only one that can clear the flag.
+    public static func exitRecovery(
+        needsHardwareSync: Bool,
+        listenerActive: Bool,
+        hardwareSyncInProgress: Bool
+    ) -> ExitRecovery {
+        if hardwareSyncInProgress { return .wait }
+        if needsHardwareSync { return .completeBackupThenResume }
+        return listenerActive ? .wait : .resumeListener
+    }
 }

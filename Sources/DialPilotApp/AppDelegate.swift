@@ -1299,7 +1299,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             stopEnhancedMode(notice: L10n.text(.noticeStudioOpened))
         case .exited:
             DebugLog.log("vendor: Ulanzi Studio exited; resuming")
-            resumeEnhancedModeIfSafe()
+            switch DialVendorPresence.exitRecovery(
+                needsHardwareSync: needsHardwareSync,
+                listenerActive: listenerActive,
+                hardwareSyncInProgress: hardwareSyncInProgress
+            ) {
+            case .completeBackupThenResume:
+                // 2026-12-05 deadlock: a pending backup blocked the listener
+                // resume, while auto-sync waited for a connected device that
+                // only the listener could report. The write path opens its
+                // own HID session and starts the listener on success.
+                syncHardware(profileID: configuration.activeProfile)
+            case .resumeListener:
+                resumeEnhancedModeIfSafe()
+            case .wait:
+                break
+            }
             ledRenderer?.resume()
         }
     }
