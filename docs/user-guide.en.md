@@ -128,7 +128,7 @@ Actions come in two shapes:
 - Preset string: `"selectAll"`, `"returnKey"`, `"volumeUp"`, … (the full set is the UI dropdown).
 - Shortcut object: `{"type":"shortcut","shortcut":{…}}` — generate it with the recorder (max 4 keys, left/right modifiers distinguished).
 
-Note: `fnDoubleTap` and `voiceInput` are app-only actions and cannot be stored in the device's six slots. The old `switchProfile` action is gone; an existing binding to it decodes as "do nothing".
+Note: `fnDoubleTap` and `fnKey` are app-only actions and cannot be stored in the device's six slots. The old `switchProfile` action is gone; an existing binding to it decodes as "do nothing". The old `voiceInput` (auto-switch to WeChat IME) became the plain `fnKey` (hold Fn); existing configs migrate automatically.
 
 **Device backup is automatic**: change any binding and the app writes the six slots after a 1.5 s debounce; if the device is away it writes when it appears. There is no write button.
 

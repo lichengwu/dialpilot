@@ -5,6 +5,12 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 English: [CHANGELOG.md](CHANGELOG.md)
+## [Unreleased]
+### 修复
+- **Studio 交接死锁。**设备备份待写（`needsHardwareSync`）时退出 Ulanzi Studio，旋钮可能永远显示「未连接」：监听恢复、自动备份写、连接恢复三条路互相等待对方的前置条件。现在 Studio 退出时若有待写备份，直接走写入路径（自开 HID 会话），写完自动重连。
+- **带待写备份连接时崩溃（SIGSEGV）。**备份待写时设备接入，attach 失败处理在 IOKit 自己的设备枚举过程中同步拆掉 HID manager，下一个匹配接口调到 NULL 回调。attach 失败投递现在一律延后到枚举结束。
+### 变更
+- **「语音输入（按住说话，自动切微信输入法）」改为纯「Fn 键（按住）」预设。**微信输入法已支持全局语音，不再切换输入法（也去掉了 150ms 等待）：按下即按住 Fn，松开即抬起。旧配置的 `voiceInput` 绑定自动迁移为 `fnKey`。
 
 ## [1.1.6] — 2026-11-23
 

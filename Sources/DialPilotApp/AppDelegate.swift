@@ -937,15 +937,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Push-to-talk actions: hold the synthetic key between device down/up.
         do {
             if phase == .down {
-                DebugLog.log("voice: press (FN down)")
+                DebugLog.log("hold: press (FN down)")
                 try actionPerformer.press(binding, for: control)
                 recordUsage(control)
             } else {
-                DebugLog.log("voice: release (FN up)")
+                DebugLog.log("hold: release (FN up)")
                 actionPerformer.release(for: control)
             }
         } catch {
-            DebugLog.log("voice FAILED: \(error.localizedDescription)")
+            DebugLog.log("hold FAILED: \(error.localizedDescription)")
             notice = L10n.text(.noticeActionFailed) + error.localizedDescription
             refreshUI()
         }

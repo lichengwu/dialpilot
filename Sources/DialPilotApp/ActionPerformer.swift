@@ -43,13 +43,11 @@ final class ActionPerformer {
             try postFunctionKeyTap()
             Thread.sleep(forTimeInterval: 0.08)
             try postFunctionKeyTap()
-        case .voiceInput:
-            // WeType voice is push-to-talk: hold Globe/FN to record, release
-            // to send. Register the synthetic FN stroke so release(for:)
-            // posts the matching key-up when the device button is released.
-            let switched = InputMethodSwitcher.selectWeChatInputSource()
-            DebugLog.log("action voiceInput: IME switched=\(switched)")
-            Thread.sleep(forTimeInterval: 0.15)
+        case .fnKey:
+            // Plain push-to-talk FN: hold Globe/FN while the device button
+            // is down; release(for:) posts the matching key-up. WeChat
+            // IME's global voice listens on FN directly — no input-source
+            // switch, no settle delay.
             var flags = CGEventSource.flagsState(.combinedSessionState)
             flags.insert(.maskSecondaryFn)
             try postKey(63, isDown: true, flags: flags)
@@ -96,7 +94,7 @@ final class ActionPerformer {
         case shortcut([Stroke])
         case media(Int32)
         case fnDoubleTap
-        case voiceInput
+        case fnKey
     }
 
     private func resolve(_ binding: ControlBinding) throws -> ResolvedBinding {
@@ -104,7 +102,7 @@ final class ActionPerformer {
         switch binding {
         case let .preset(action):
             if action == .fnDoubleTap { return .fnDoubleTap }
-            if action == .voiceInput { return .voiceInput }
+            if action == .fnKey { return .fnKey }
             nativeAction = PresetNativeShortcutResolver.resolve(action)
         case let .shortcut(shortcut):
             nativeAction = .shortcut(shortcut)

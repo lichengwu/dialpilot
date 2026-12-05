@@ -128,7 +128,7 @@ DialPilot 直接通过 HID 与设备通信，**不需要 Ulanzi Studio 运行**�
 - 预设字符串：`"selectAll"`、`"returnKey"`、`"volumeUp"` 等（全集见 UI 下拉）。
 - 组合键对象：`{"type":"shortcut","shortcut":{…}}`——建议用 UI 录制器生成（最多 4 键，区分左右修饰键）。
 
-注意：`fnDoubleTap`、`voiceInput` 是 App-only 动作，写离线六格时对应格为空（固件存不了）。旧版的 `switchProfile` 动作已移除，旧配置里绑了它的格子解码为「不做事」。
+注意：`fnDoubleTap`、`fnKey` 是 App-only 动作，写离线六格时对应格为空（固件存不了）。旧版的 `switchProfile` 动作已移除，旧配置里绑了它的格子解码为「不做事」；旧版的 `voiceInput`（自动切微信输入法）已改为纯 `fnKey`（按住 Fn），旧配置自动迁移。
 
 **设备备份全自动**：改任何绑定，App 防抖 1.5 秒后把六格写回设备；设备不在就等它出现再补写。没有手动写入按钮。
 

@@ -59,7 +59,7 @@ public enum KeyAction: String, CaseIterable, Codable, Sendable {
     case escape
     case tab
     case fnDoubleTap
-    case voiceInput
+    case fnKey
     case optionKey
     case rightOptionKey
     case leftArrow
@@ -113,7 +113,7 @@ public enum KeyAction: String, CaseIterable, Codable, Sendable {
         case .escape: return "Escape"
         case .tab: return "Tab"
         case .fnDoubleTap: return zh ? "Fn 按两次（App 开启时）" : "Fn double-tap (app running)"
-        case .voiceInput: return zh ? "语音输入（按住说话，自动切微信输入法）" : "Voice input (hold to talk, WeChat IME)"
+        case .fnKey: return zh ? "Fn 键（按住）" : "Fn (hold)"
         case .optionKey: return zh ? "左 Option" : "Left Option"
         case .rightOptionKey: return zh ? "右 Option" : "Right Option"
         case .leftArrow: return zh ? "方向键 ←" : "Arrow ←"
@@ -163,7 +163,7 @@ public enum KeyAction: String, CaseIterable, Codable, Sendable {
     public var category: KeyActionCategory {
         switch self {
         case .none, .space, .returnKey, .escape, .tab, .fnDoubleTap,
-             .voiceInput, .optionKey, .rightOptionKey:
+             .fnKey, .optionKey, .rightOptionKey:
             .basic
         case .leftArrow, .rightArrow, .upArrow, .downArrow,
              .deleteBackward, .deleteForward, .home, .end, .pageUp, .pageDown:
@@ -185,13 +185,13 @@ public enum KeyAction: String, CaseIterable, Codable, Sendable {
     /// The AU05 firmware cannot store them in the six offline slots, so a
     /// native sync writes an empty slot for them instead of failing.
     public var isAppOnly: Bool {
-        self == .fnDoubleTap || self == .voiceInput
+        self == .fnDoubleTap || self == .fnKey
     }
 
     /// Push-to-talk actions press a synthetic key on device key-down and hold
     /// it until the device key-up, instead of sending one complete tap on down.
     public var holdsSyntheticKeyUntilRelease: Bool {
-        self == .voiceInput
+        self == .fnKey
     }
 }
 
@@ -234,9 +234,13 @@ public enum ControlBinding: Codable, Equatable, Sendable {
         // A plain string is a preset action. Unknown / removed actions
         // (e.g. "switchProfile") degrade to .none instead of failing the
         // whole config — the slot becomes "do nothing", rebinding is easy.
+        // Exception: "voiceInput" (removed 2026-12-05 when WeChat IME gained
+        // global voice) migrates to the plain Fn preset, keeping the old
+        // hold-to-talk binding working without the input-source switch.
         if let single = try? decoder.singleValueContainer(),
            let raw = try? single.decode(String.self) {
-            self = .preset(KeyAction(rawValue: raw) ?? .none)
+            let legacy: KeyAction? = raw == "voiceInput" ? .fnKey : nil
+            self = .preset(KeyAction(rawValue: raw) ?? legacy ?? .none)
             return
         }
 

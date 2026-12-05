@@ -5,6 +5,25 @@ All notable changes to DialPilot are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 中文版：[CHANGELOG.zh.md](CHANGELOG.zh.md)
+## [Unreleased]
+### Fixed
+- **Studio handover deadlock.** With a device backup pending
+  (`needsHardwareSync`), quitting Ulanzi Studio could leave the dial
+  "not connected" forever: the listener resume, the automatic backup
+  write and connection recovery each waited on another's precondition.
+  Studio exit now routes a pending backup straight to the write path,
+  which opens its own HID session and reconnects on success.
+- **Crash on connect with a pending backup (SIGSEGV).** When the dial
+  attached while a backup was pending, the attach-failure handler tore
+  down the HID manager inline — inside IOKit's own device enumeration —
+  and the next matched interface called a NULL callback. Attach-failure
+  delivery is now always deferred until enumeration finishes.
+### Changed
+- **"Voice input (hold to talk, WeChat IME)" is now a plain "Fn (hold)"
+  preset.** WeChat IME supports global voice input, so the input-source
+  switch (and its 150 ms settle delay) is gone: the button simply holds
+  FN down and releases it on key-up. Existing `voiceInput` bindings
+  migrate to `fnKey` automatically.
 
 ## [1.1.6] — 2026-11-23
 
