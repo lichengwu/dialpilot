@@ -69,7 +69,7 @@ Click the menu-bar icon. Width is fixed at 380pt; height follows the content. Ca
 
 | Area | Contents |
 | --- | --- |
-| Device | Battery ring (big number + %), connection / permission / responsiveness state, which agent session currently owns the LEDs, and an "Auto power-off" dropdown (idle delay before the device powers off, 30 min–4 h; written to the device and read back to verify, disabled while the device is absent or asleep) |
+| Device | Battery ring (big number + %), connection / permission / responsiveness state, which agent session currently owns the LEDs, and an "Auto power-off" dropdown (idle delay before the device powers off, 30 min–4 h; written to the device and read back to verify, disabled while the device is absent or asleep). A confirmed setting is also saved to the config file and re-applied on the next launch/connect if the device value drifted (config wins; a value changed in Ulanzi Studio is overwritten) |
 | Keys | One dropdown per control: a preset action or "Record keyboard shortcut…" |
 | Lights | All On / Off / Smart, live state chip, preview dropdown, Connect Agent, guide button |
 | Usage | Today / all-time counts, most-used control, 7-day bar chart (hidden until the first event) |

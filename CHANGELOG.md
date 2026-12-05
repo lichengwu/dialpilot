@@ -13,7 +13,9 @@ All notable changes to DialPilot are documented here. The format follows
   back to verify; the device flash stays the single source of truth (no
   config persistence). Disabled while the device is absent or asleep.
   SET protocol live-verified: `01 01 42 04 <u32le seconds>`, ack status
-  `0x14` + echo.
+  `0x14` + echo. A confirmed setting is also persisted to the config file
+  and re-applied on the next launch/connect when the device value drifted
+  (config wins over changes made in Ulanzi Studio).
 ### Fixed
 - **Studio handover deadlock.** With a device backup pending
   (`needsHardwareSync`), quitting Ulanzi Studio could leave the dial

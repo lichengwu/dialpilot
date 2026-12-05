@@ -38,8 +38,25 @@ Device card (battery ring + status row) gains one row:
 
 ## Non-goals
 
-Standby (`0x2C`) setting; config.json persistence / re-apply machinery; "never off" option
-(firmware acceptance unknown); unplug-persistence test (optional later).
+Standby (`0x2C`) setting; "never off" option (firmware acceptance unknown);
+unplug-persistence test (optional later).
+
+## Addendum 2026-12-05 (owner request): persistence + startup reapply
+
+Supersedes the "no config persistence" non-goal above for the sleep time.
+
+- `AppConfiguration.sleepTimeSeconds: UInt32?` — saved only after a
+  confirmed panel write (ack + readback). Old configs decode nil.
+- On device connect, `sleepTimeReapplyPending` is set; the next sleep-time
+  GET runs `DialSleepTimeReapply.decide` (pure, Core): match → no write;
+  drift → re-flash the configured value (**config wins** — a value changed
+  in Ulanzi Studio while DialPilot was down is overwritten on purpose);
+  no GET yet → wait.
+- Non-blocking by construction (lesson of the 2026-12-05 deadlock): the
+  listener never gates on this; a failed write notices and retries on the
+  next connect. A manual panel change supersedes a pending reapply.
+- Six-key mappings already persist + re-flash via `needsHardwareSync`;
+  unchanged by this addendum.
 
 ## Tasks (TDD, native execution)
 
