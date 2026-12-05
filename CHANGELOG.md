@@ -5,7 +5,10 @@ All notable changes to DialPilot are documented here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 中文版：[CHANGELOG.zh.md](CHANGELOG.zh.md)
-## [Unreleased]
+## [1.2.0] — 2026-12-05
+Upgrading from 1.1.5 or later keeps all permissions (same signing
+certificate). From the old ad-hoc releases (≤1.1.4) one final off-then-on
+of both permission switches is still required.
 ### Added
 - **Auto power-off setting.** The device card gains an "Auto power-off"
   dropdown (30 min / 1 h / 2 h / 3 h / 4 h): how long the AU05 stays idle
