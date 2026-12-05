@@ -332,7 +332,7 @@ final class IOKitHardwareListener {
         resetLiveness()
 
         guard shouldRemainOnline() else {
-            deliverOnMain { [failureHandler] in
+            Self.deliverAttachFailure { [failureHandler] in
                 failureHandler(IOKitHardwareListenerError.onlinePrerequisiteLost)
             }
             return
@@ -344,7 +344,7 @@ final class IOKitHardwareListener {
         // the six shortcuts stored in device flash.
         if let error = enterOnlineModeSynchronously(on: device, resetFirst: true) {
             DebugLog.log("listener: enterOnlineMode FAILED: \(error.localizedDescription)")
-            deliverOnMain { [failureHandler] in failureHandler(error) }
+            Self.deliverAttachFailure { [failureHandler] in failureHandler(error) }
             return
         }
 
@@ -910,6 +910,17 @@ final class IOKitHardwareListener {
         } else {
             DispatchQueue.main.async(execute: work)
         }
+    }
+
+    /// Failure delivery from the device-matching callback must ALWAYS be
+    /// deferred, even on the main thread. The failure handler stops the
+    /// listener, which nils the manager's matching callback; doing that
+    /// inline while IOKit is still iterating the matched-device set
+    /// (AU05 matches two interfaces) makes the applier call a NULL
+    /// callback — SIGSEGV at pc=0x0, reproduced 2026-12-05. Deferring lets
+    /// the enumeration finish before teardown runs.
+    static func deliverAttachFailure(_ work: @escaping () -> Void) {
+        DispatchQueue.main.async(execute: work)
     }
 }
 
