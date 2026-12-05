@@ -6,6 +6,14 @@ All notable changes to DialPilot are documented here. The format follows
 
 中文版：[CHANGELOG.zh.md](CHANGELOG.zh.md)
 ## [Unreleased]
+### Added
+- **Auto power-off setting.** The device card gains an "Auto power-off"
+  dropdown (30 min / 1 h / 2 h / 3 h / 4 h): how long the AU05 stays idle
+  before it powers itself off. The value is written to the device and read
+  back to verify; the device flash stays the single source of truth (no
+  config persistence). Disabled while the device is absent or asleep.
+  SET protocol live-verified: `01 01 42 04 <u32le seconds>`, ack status
+  `0x14` + echo.
 ### Fixed
 - **Studio handover deadlock.** With a device backup pending
   (`needsHardwareSync`), quitting Ulanzi Studio could leave the dial

@@ -459,11 +459,14 @@ idx0 question:
   the 0x88 table — idx0 is never touched by the official pipeline either.
   This mapping table is directly reusable for DialPilot M2.
 
-## Read-only power information
+## Power information (GET) and sleep-time SET
 
-DialPilot reads these values for display and does not send the matching SET
-commands. The connected AU05 returned a battery level of 30%, 3688 mV, a
-300-second standby delay, and a 3600-second sleep/power-off delay.
+DialPilot reads these values for display. The sleep/power-off delay (`0x42`)
+is also user-settable from the panel device card (verified SET below); the
+standby delay (`0x2C`) remains read-only. The connected AU05 returned a
+battery level of 30%, 3688 mV, a 300-second standby delay, and a
+3600-second sleep/power-off delay (later observed at 10800 after a vendor
+Studio change).
 
 | Value | GET plaintext header | Successful response payload |
 | --- | --- | --- |
@@ -476,6 +479,21 @@ Responses use group byte `0x81`, command group `0x01`, the corresponding
 command ID, and status byte `0x11`. The low bit of the status byte denotes
 success. These layouts are static-confirmed and the values above are
 device-observed through read-only GET requests.
+
+### Sleep-time SET (live-verified 2026-12-05)
+
+SET plaintext: `01 01 42 04 <seconds u32le at 4>`, zero-padded to 64 bytes,
+TEA-encrypted with the usual report ID `0x55` prefix. Ack: `81 01 42 14
+<echo u32le at 4>` — SET responses use status `0x14` (GET uses `0x11`),
+the same convention as the LED SET acks. Success is judged by status +
+echoed value + a GET readback, never by the low-bit rule alone.
+
+Power GET/SET are only answered in a host-online session with the device
+awake; native mode and standby produce no answer (observed twice). A
+controlled test wrote 1800, read it back, and restored the original 10800.
+Persistence across unplug is not yet verified (vendor symbols suggest
+flash storage: `onDeviceSleepTimeParams flashId:`). The standby SET
+(`0x2C`, presumed `01 01 2C 04 <u32le>`) is untested and unused.
 
 ## Device hooks mode (`0x89`)
 

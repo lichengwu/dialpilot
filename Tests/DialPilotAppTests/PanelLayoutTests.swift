@@ -35,7 +35,9 @@ final class PanelLayoutTests: XCTestCase {
         )
         vc.view.layoutSubtreeIfNeeded()
         XCTAssertEqual(vc.preferredContentSize.height, first, accuracy: 1.0)
-        XCTAssertLessThan(first, 480, "single-profile panel should be compact")
+        // Budget raised 480 -> 510 for the auto power-off row in the device
+        // card (2026-12-05); still a guard against unbounded panel growth.
+        XCTAssertLessThan(first, 510, "single-profile panel should be compact")
     }
 
     func testNoticeHiddenWhenIdle() {
